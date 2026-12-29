@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>New Year 2027 Hill</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23070d1e'/%3E%3Cpath d='M19.5 7.5a9 9 0 1 0 5.3 15.8A7.2 7.2 0 0 1 19.5 7.5Z' fill='%23f5c451'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-container" aria-label="Interactive 3D New Year hillside scene"></div>
+
+  <div id="scene-status" class="scene-status" role="status" aria-live="polite" hidden></div>
+
+  <!-- Minimal nocturnal HUD -->
+  <header class="hud-top">
+    <div class="hud-brand">
+      <h1 class="site-title">New Year 2027</h1>
+      <p id="companion-count" class="companion-count">Asta waits quietly under the stars</p>
+    </div>
+
+    <div class="hud-center">
+      <div id="countdown-panel" class="countdown-panel" aria-live="off">
+        <div class="countdown-clock" aria-label="Countdown to New Year 2027">
+          <span class="time-segment">
+            <span id="cd-days" class="time-value">--</span>
+            <span class="time-unit">d</span>
+          </span>
+          <span class="time-sep" aria-hidden="true">:</span>
+          <span class="time-segment">
+            <span id="cd-hours" class="time-value">--</span>
+            <span class="time-unit">h</span>
+          </span>
+          <span class="time-sep" aria-hidden="true">:</span>
+          <span class="time-segment">
+            <span id="cd-minutes" class="time-value">--</span>
+            <span class="time-unit">m</span>
+          </span>
+          <span class="time-sep" aria-hidden="true">:</span>
+          <span class="time-segment">
+            <span id="cd-seconds" class="time-value">--</span>
+            <span class="time-unit">s</span>
+          </span>
+        </div>
+        <p class="countdown-caption">Until midnight, January 1, 2027</p>
+      </div>
+
+      <div id="celebration-banner" class="celebration-banner" hidden>
+        <p class="celebration-title">Happy New Year 2027</p>
+        <p id="celebration-sub" class="celebration-sub">Midnight letters are now open</p>
+      </div>
+    </div>
+
+    <div class="hud-controls">
+      <button id="preview-toggle" type="button" class="hud-btn hud-btn--preview" aria-pressed="false" hidden>
+        <svg class="btn-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <path d="M10 2.5v3M10 14.5v3M2.5 10h3M14.5 10h3M4.7 4.7l2.1 2.1M13.2 13.2l2.1 2.1M15.3 4.7l-2.1 2.1M6.8 13.2l-2.1 2.1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          <circle cx="10" cy="10" r="2.2" fill="currentColor"/>
+        </svg>
+        <span id="preview-toggle-label">Preview midnight</span>
+      </button>
+
+      <button id="host-btn" type="button" class="hud-btn">
+        <svg class="btn-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <circle cx="7.5" cy="10" r="3.5" stroke="currentColor" stroke-width="1.5"/>
+          <path d="M11 10h6.5M14.5 10v2.5M17 10v1.8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+        </svg>
+        <span id="host-btn-label">Host mode</span>
+      </button>
+
+      <button id="host-logout-btn" type="button" class="hud-btn hud-btn--quiet" title="Lock host mode" aria-label="Lock host mode" hidden>
+        Lock
+      </button>
+    </div>
+  </header>
+
+  <footer class="hud-bottom">
+    <button id="compose-btn" type="button" class="primary-cta">
+      <svg class="cta-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+        <path d="M3.5 6.5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-7Z" stroke="currentColor" stroke-width="1.5"/>
+        <path d="m4.5 6.8 5.5 4.2 5.5-4.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span>Leave a New Year Message</span>
+    </button>
+    <p class="orbit-hint">Drag to look around, scroll to zoom, click any keepsake</p>
+  </footer>
+
+  <!-- Hover Tooltip -->
+  <div id="hover-tooltip" class="hover-tooltip" role="tooltip" hidden>
+    <span id="tooltip-badge" class="tooltip-badge" aria-hidden="true"></span>
+    <div class="tooltip-body">
+      <span id="tooltip-author" class="tooltip-author"></span>
+      <span id="tooltip-meta" class="tooltip-meta"></span>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <!-- Compose Modal -->
+  <div id="compose-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="compose-title" hidden>
+    <div class="modal-sheet modal-sheet--compose" tabindex="-1">
+      <div class="modal-head">
+        <div>
+          <h2 id="compose-title" class="modal-title">Leave a letter on the hill</h2>
+          <p class="modal-subtitle">Your message stays sealed until midnight on January 1, 2027.</p>
+        </div>
+        <button type="button" class="modal-close" data-close-modal aria-label="Close dialog">
+          <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M5.5 5.5 14.5 14.5M14.5 5.5 5.5 14.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+
+      <form id="compose-form" class="modal-form" novalidate>
+        <div class="field">
+          <label for="author-name" class="field-label">Your name</label>
+          <input
+            id="author-name"
+            name="authorName"
+            type="text"
+            class="text-input"
+            maxlength="40"
+            autocomplete="name"
+            placeholder="Your name or nickname"
+            required
+          >
+        </div>
+
+        <fieldset class="field">
+          <legend class="field-label">Choose a keepsake to sit on the hill</legend>
+          <div id="marker-grid" class="marker-grid">
+            <label class="marker-option">
+              <input type="radio" name="markerType" value="companion" checked>
+              <span class="marker-face">
+                <svg class="marker-svg" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+                  <circle cx="16" cy="11" r="4.5" stroke="currentColor" stroke-width="1.6"/>
+                  <path d="M9.5 24.5c0-4 2.8-7 6.5-7s6.5 3 6.5 7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                  <path d="M12.5 24.5h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                </svg>
+                <span class="marker-name">Sitting Buddy</span>
+              </span>
+            </label>
+
+            <label class="marker-option">
+              <input type="radio" name="markerType" value="doll">
+              <span class="marker-face">
+                <svg class="marker-svg" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+                  <circle cx="11.5" cy="9.5" r="2.2" stroke="currentColor" stroke-width="1.5"/>
+                  <circle cx="20.5" cy="9.5" r="2.2" stroke="currentColor" stroke-width="1.5"/>
+                  <circle cx="16" cy="13.5" r="4.6" stroke="currentColor" stroke-width="1.6"/>
+                  <path d="M11 24.5c.6-3.2 2.4-5.2 5-5.2s4.4 2 5 5.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                  <circle cx="14.3" cy="13.2" r="0.8" fill="currentColor"/>
+                  <circle cx="17.7" cy="13.2" r="0.8" fill="currentColor"/>
+                </svg>
+                <span class="marker-name">Plushie Doll</span>
+              </span>
+            </label>
+
+            <label class="marker-option">
+              <input type="radio" name="markerType" value="lantern">
+              <span class="marker-face">
+                <svg class="marker-svg" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+                  <path d="M11 11.5c0-3 2.2-5 5-5s5 2 5 5l-1.4 9.5h-7.2L11 11.5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+                  <path d="M12.4 21h7.2M16 21v3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                  <circle cx="16" cy="14.2" r="1.8" fill="currentColor"/>
+                </svg>
+                <span class="marker-name">Sky Lantern</span>
+              </span>
+            </label>
+
+            <label class="marker-option">
+              <input type="radio" name="markerType" value="gift">
+              <span class="marker-face">
+                <svg class="marker-svg" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+                  <rect x="8.5" y="13.5" width="15" height="11" rx="1.8" stroke="currentColor" stroke-width="1.6"/>
+                  <path d="M7.5 13.5h17v-3h-17v3Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+                  <path d="M16 10.5v14M16 10.5c-1.8-2.8-5-2.6-4.5-.6.3 1.2 2.2.8 4.5.6Zm0 0c1.8-2.8 5-2.6 4.5-.6-.3 1.2-2.2.8-4.5.6Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <span class="marker-name">Gift Box</span>
+              </span>
+            </label>
+
+            <label class="marker-option">
+              <input type="radio" name="markerType" value="jar">
+              <span class="marker-face">
+                <svg class="marker-svg" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+                  <path d="M12 8h8v2.5h-8V8Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+                  <path d="M11 11.5h10l1.2 2.8v8.4a2 2 0 0 1-2 2h-8.4a2 2 0 0 1-2-2v-8.4l1.2-2.8Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+                  <path d="m16 14.8.7 1.7 1.8.2-1.4 1.2.4 1.8-1.5-.9-1.5.9.4-1.8-1.4-1.2 1.8-.2.7-1.7Z" fill="currentColor"/>
+                </svg>
+                <span class="marker-name">Starry Jar</span>
+              </span>
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset class="field">
+          <legend class="field-label">Keepsake glow</legend>
+          <div class="swatch-row" id="swatch-row">
+            <label class="swatch-option" title="Lantern Gold">
+              <input type="radio" name="color" value="#f5c451" checked>
+              <span class="swatch-dot" style="--swatch:#f5c451"></span>
+              <span class="sr-only">Lantern Gold</span>
+            </label>
+            <label class="swatch-option" title="Blossom Rose">
+              <input type="radio" name="color" value="#ff7aa2">
+              <span class="swatch-dot" style="--swatch:#ff7aa2"></span>
+              <span class="sr-only">Blossom Rose</span>
+            </label>
+            <label class="swatch-option" title="Starlight Blue">
+              <input type="radio" name="color" value="#64c8ff">
+              <span class="swatch-dot" style="--swatch:#64c8ff"></span>
+              <span class="sr-only">Starlight Blue</span>
+            </label>
+            <label class="swatch-option" title="Clover Mint">
+              <input type="radio" name="color" value="#6ee7b7">
+              <span class="swatch-dot" style="--swatch:#6ee7b7"></span>
+              <span class="sr-only">Clover Mint</span>
+            </label>
+            <label class="swatch-option" title="Twilight Violet">
+              <input type="radio" name="color" value="#c084fc">
+              <span class="swatch-dot" style="--swatch:#c084fc"></span>
+              <span class="sr-only">Twilight Violet</span>
+            </label>
+            <label class="swatch-option" title="Ember Orange">
+              <input type="radio" name="color" value="#fb923c">
+              <span class="swatch-dot" style="--swatch:#fb923c"></span>
+              <span class="sr-only">Ember Orange</span>
+            </label>
+            <label class="swatch-option" title="Moonbeam Yellow">
+              <input type="radio" name="color" value="#fde047">
+              <span class="swatch-dot" style="--swatch:#fde047"></span>
+              <span class="sr-only">Moonbeam Yellow</span>
+            </label>
+            <label class="swatch-option" title="Silver Frost">
+              <input type="radio" name="color" value="#e2e8f0">
+              <span class="swatch-dot" style="--swatch:#e2e8f0"></span>
+              <span class="sr-only">Silver Frost</span>
+            </label>
+          </div>
+        </fieldset>
+
+        <div class="field">
+          <div class="field-label-row">
+            <label for="message-text" class="field-label">Your letter for 2027</label>
+            <span id="message-counter" class="char-counter">0 / 2000</span>
+          </div>
+          <textarea
+            id="message-text"
+            name="message"
+            class="textarea-input"
+            rows="4"
+            maxlength="2000"
+            placeholder="Write a wish, memory, or note to open at midnight..."
+            required
+          ></textarea>
+        </div>
+
+        <p id="compose-error" class="form-error" role="alert" hidden></p>
+
+        <div class="modal-actions">
+          <button type="button" class="btn-secondary" data-close-modal>Cancel</button>
+          <button id="compose-submit" type="submit" class="btn-primary">Place on the hill</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Host PIN Modal -->
+  <div id="host-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="host-modal-title" hidden>
+    <div class="modal-sheet modal-sheet--compact" tabindex="-1">
+      <div class="modal-head">
+        <div>
+          <h2 id="host-modal-title" class="modal-title">Host mode</h2>
+          <p class="modal-subtitle">Enter the host PIN to open letters at midnight or preview the celebration.</p>
+        </div>
+        <button type="button" class="modal-close" data-close-modal aria-label="Close dialog">
+          <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M5.5 5.5 14.5 14.5M14.5 5.5 5.5 14.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+
+      <form id="host-form" class="modal-form" novalidate>
+        <div class="field">
+          <label for="host-pin-input" class="field-label">Host PIN</label>
+          <input
+            id="host-pin-input"
+            name="pin"
+            type="password"
+            inputmode="numeric"
+            autocomplete="off"
+            class="text-input text-input--pin"
+            placeholder="Default PIN: 2027"
+            required
+          >
+        </div>
+
+        <p id="host-error" class="form-error" role="alert" hidden></p>
+
+        <div class="modal-actions">
+          <button type="button" class="btn-secondary" data-close-modal>Cancel</button>
+          <button id="host-submit" type="submit" class="btn-primary">Unlock host mode</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Read / Sealed Letter Modal -->
+  <div id="letter-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="letter-author" hidden>
+    <div class="modal-sheet modal-sheet--letter" tabindex="-1">
+      <div class="modal-head">
+        <div class="letter-sender">
+          <span id="letter-emblem" class="letter-emblem" aria-hidden="true"></span>
+          <div>
+            <h2 id="letter-author" class="modal-title"></h2>
+            <p id="letter-meta" class="modal-subtitle"></p>
+          </div>
+        </div>
+        <button type="button" class="modal-close" data-close-modal aria-label="Close letter">
+          <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M5.5 5.5 14.5 14.5M14.5 5.5 5.5 14.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+
+      <div id="letter-loading" class="letter-state" hidden>
+        <p class="letter-state-text">Unsealing letter...</p>
+      </div>
+
+      <div id="letter-sealed-view" class="letter-sealed" hidden>
+        <div id="wax-seal" class="wax-seal" aria-hidden="true">
+          <svg viewBox="0 0 28 28" fill="none">
+            <rect x="7" y="12.5" width="14" height="10" rx="2.4" stroke="currentColor" stroke-width="1.6"/>
+            <path d="M10 12.5V9.8a4 4 0 0 1 8 0v2.7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+            <circle cx="14" cy="17.2" r="1.4" fill="currentColor"/>
+          </svg>
+        </div>
+        <p id="letter-sealed-heading" class="letter-sealed-heading">Sealed until midnight</p>
+        <p id="letter-sealed-copy" class="letter-sealed-copy">
+          This keepsake holds a private message that opens on January 1, 2027.
+        </p>
+        <button id="letter-sealed-action" type="button" class="btn-secondary" hidden></button>
+      </div>
+
+      <div id="letter-open-view" class="letter-open" hidden>
+        <div id="letter-preview-note" class="letter-preview-note" hidden>Opened in midnight preview</div>
+        <div class="letter-stationery">
+          <span class="stationery-star stationery-star--tl" aria-hidden="true"></span>
+          <span class="stationery-star stationery-star--tr" aria-hidden="true"></span>
+          <span class="stationery-star stationery-star--bl" aria-hidden="true"></span>
+          <span class="stationery-star stationery-star--br" aria-hidden="true"></span>
+          <article id="letter-body" class="letter-body"></article>
+          <p id="letter-signature" class="letter-signature"></p>
+        </div>
+      </div>
+
+      <p id="letter-error" class="form-error" role="alert" hidden></p>
+    </div>
+  </div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+# Dependencies
+node_modules/
+
+# Local runtime data (auto-created by server.js)
+data/messages.json
+
+# Environment & secrets
+.env
+.env.*
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+*.log
