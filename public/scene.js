@@ -108,6 +108,27 @@ const CAMERA_MAX_POLAR = 0.54 * Math.PI;
 const CAMERA_TERRAIN_CLEARANCE = 0.88;
 const CAMERA_SIGHTLINE_CLEARANCE = 0.45;
 
+function getPortraitFactor(aspect) {
+  return THREE.MathUtils.clamp((1.05 - aspect) / 0.6, 0, 1);
+}
+
+function getResponsiveHeroFov(aspect) {
+  return HERO_CAMERA_FOV + getPortraitFactor(aspect) * 18;
+}
+
+function getResponsiveHeroPos(aspect) {
+  const p = getPortraitFactor(aspect);
+  return new THREE.Vector3(
+    HERO_CAMERA_POS.x,
+    HERO_CAMERA_POS.y + p * 0.48,
+    HERO_CAMERA_POS.z + p * 3.1
+  );
+}
+
+function getResponsiveMaxDistance(aspect) {
+  return CAMERA_MAX_DISTANCE + getPortraitFactor(aspect) * 4.5;
+}
+
 const TRAIL_STEPS = 4; // 4-point parabolic curved spark ribbon per firework spark (3 segments)
 const TRAIL_SAMPLE_INTERVAL = 0.032;
 
@@ -354,14 +375,15 @@ export class HillScene {
 
   _initRendererAndScene() {
     const { width, height } = this._getSize();
+    const aspect = width / height;
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x060d20);
     // Exponential twilight fog for valley & mountain aerial perspective
     this.scene.fog = new THREE.FogExp2(0x0c1736, 0.0092);
 
-    this.camera = new THREE.PerspectiveCamera(HERO_CAMERA_FOV, width / height, 0.1, 400);
-    this.camera.position.copy(HERO_CAMERA_POS);
+    this.camera = new THREE.PerspectiveCamera(getResponsiveHeroFov(aspect), aspect, 0.1, 400);
+    this.camera.position.copy(getResponsiveHeroPos(aspect));
 
     this.renderer = new THREE.WebGLRenderer({
       antialias: true,
@@ -399,7 +421,7 @@ export class HillScene {
     this.controls.rotateSpeed = 0.62;
     this.controls.zoomSpeed = 0.82;
     this.controls.minDistance = CAMERA_MIN_DISTANCE;
-    this.controls.maxDistance = CAMERA_MAX_DISTANCE;
+    this.controls.maxDistance = getResponsiveMaxDistance(aspect);
     this.controls.minPolarAngle = CAMERA_MIN_POLAR;
     this.controls.maxPolarAngle = CAMERA_MAX_POLAR;
     this.controls.update();
@@ -642,9 +664,14 @@ export class HillScene {
   resize() {
     if (this.disposed) return;
     const { width, height } = this._getSize();
+    const aspect = width / height;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    this.camera.aspect = width / height;
+    this.camera.fov = getResponsiveHeroFov(aspect);
+    this.camera.aspect = aspect;
     this.camera.updateProjectionMatrix();
+    if (this.controls) {
+      this.controls.maxDistance = getResponsiveMaxDistance(aspect);
+    }
     this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(width, height);
     this.composer.setPixelRatio(dpr);
@@ -933,7 +960,7 @@ export class HillScene {
    */
   resetHeroView() {
     this.controls.minDistance = CAMERA_MIN_DISTANCE;
-    this.controls.maxDistance = CAMERA_MAX_DISTANCE;
+    this.controls.maxDistance = getResponsiveMaxDistance(aspect);
     this.controls.minPolarAngle = CAMERA_MIN_POLAR;
     this.controls.maxPolarAngle = CAMERA_MAX_POLAR;
     this.controls.enablePan = false;
