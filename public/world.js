@@ -44,10 +44,10 @@ function getFootpathCenterX(z) {
 }
 
 function getFootpathDist(x, z) {
-  if (z < -2.4 || z > 6.5) return 99;
+  if (z < -2.4 || z > 8.6) return 99;
   const cx = getFootpathCenterX(z);
   const dx = Math.abs(x - cx);
-  const endFade = smoothstep(-2.4, -1.1, z) * smoothstep(6.5, 4.5, z);
+  const endFade = smoothstep(-2.4, -1.1, z) * smoothstep(8.6, 6.4, z);
   return endFade > 0.01 ? dx / Math.max(0.25, endFade) : 99;
 }
 
@@ -699,7 +699,7 @@ function createTerrainTextures(rng) {
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   const pathPts = [];
-  for (let z = 6.2; z >= -2.3; z -= 0.25) {
+  for (let z = 8.2; z >= -2.3; z -= 0.25) {
     pathPts.push([getFootpathCenterX(z), z]);
   }
   const drawPath = (w, col, alpha) => {
@@ -718,8 +718,8 @@ function createTerrainTextures(rng) {
   drawPath(8, '#4c433a', 0.72);
 
   ctx.globalAlpha = 0.45;
-  for (let i = 0; i < 95; i++) {
-    const z = -1.9 + rng() * 7.6;
+  for (let i = 0; i < 115; i++) {
+    const z = -1.9 + rng() * 9.6;
     const x = getFootpathCenterX(z) + (rng() - 0.5) * 0.65;
     ctx.fillStyle = rng() > 0.5 ? '#5a5046' : '#28221c';
     ctx.beginPath();
@@ -1179,8 +1179,8 @@ function createInstancedMeadow(uTime, uLanternFlicker, rng) {
   const group = new THREE.Group();
   group.name = 'InstancedMeadow';
 
-  // --- 1) 7,600 Dense Wind-Swaying Curved Nocturnal Grass Blades (1 draw call!) ---
-  const grassCount = 7600;
+  // --- 1) 8,400 Dense Wind-Swaying Curved Nocturnal Grass Blades (1 draw call!) ---
+  const grassCount = 8400;
   const bladeGeo = createCurvedGrassBladeGeometry();
   const seeds = new Float32Array(grassCount * 4);
   const dummy = new THREE.Object3D();
@@ -1263,10 +1263,10 @@ function createInstancedMeadow(uTime, uLanternFlicker, rng) {
     attempts++;
     const angle = rng() * Math.PI * 2;
     const normR = Math.pow(rng(), 0.60);
-    const rx = 8.0;
-    const rz = 5.6;
+    const rx = 8.8;
+    const rz = 6.8;
     const x = 0.55 + Math.cos(angle) * normR * rx;
-    const z = 0.95 + Math.sin(angle) * normR * rz;
+    const z = 1.55 + Math.sin(angle) * normR * rz;
 
     const pathD = getFootpathDist(x, z);
     if (pathD < 0.34 + rng() * 0.16) continue;
@@ -1305,8 +1305,8 @@ function createInstancedMeadow(uTime, uLanternFlicker, rng) {
   grassMesh.instanceMatrix.needsUpdate = true;
   group.add(grassMesh);
 
-  // --- 2) 340 Crisp Readable 5-Petal White & Pale Moonlit-Blue Meadow Wildflowers ---
-  const daisyCount = 340;
+  // --- 2) 380 Crisp Readable 5-Petal White & Pale Moonlit-Blue Meadow Wildflowers ---
+  const daisyCount = 380;
   const petalGeo = createFivePetalFlowerGeometry();
   const petalMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
@@ -1354,8 +1354,8 @@ function createInstancedMeadow(uTime, uLanternFlicker, rng) {
     attempts++;
     const angle = rng() * Math.PI * 2;
     const normR = Math.pow(rng(), 0.56);
-    const x = 0.5 + Math.cos(angle) * normR * 6.8;
-    const z = 1.55 + Math.sin(angle) * normR * 4.6;
+    const x = 0.5 + Math.cos(angle) * normR * 7.6;
+    const z = 2.05 + Math.sin(angle) * normR * 5.6;
 
     if (getFootpathDist(x, z) < 0.44) continue;
     if (Math.hypot(x - 1.55, z - 0.45) < 0.78) continue;
@@ -2704,33 +2704,47 @@ function createDistantMountains() {
 }
 
 // ============================================================================
-// k) DELICATE MEADOW-LOCALIZED GOLDEN FIREFLIES & FINE STARDUST MOTES
-//    (STRICTLY LOW OVER THE GRASS — ZERO OVERSIZED FLOATING YELLOW ORBS!)
+// k) 140 DREAMY WARM-GOLD FIREFLIES & LUMINOUS STARDUST MOTES ACROSS HILLSIDE
+//    (STRICT LINEAR HDR CORES + SOFT AMBER HALOS — SELECTIVE BLOOM, NO BLOBS!)
 // ============================================================================
 function createFirefliesAndStardust(uTime, rng) {
-  const count = 90;
+  const count = 140;
   const positions = new Float32Array(count * 3);
-  const colors = new Float32Array(count * 3);
+  const coreColors = new Float32Array(count * 3);
+  const haloColors = new Float32Array(count * 3);
   const sizes = new Float32Array(count);
   const phases = new Float32Array(count);
+  const pulseSpeeds = new Float32Array(count);
   const fireflySeeds = [];
 
   for (let i = 0; i < count; i++) {
-    const isStardust = i >= 65;
+    const isStardust = i >= 115;
     let baseX, baseZ, hoverY;
 
-    if (!isStardust) {
-      // Delicate golden fireflies hovering strictly LOW among the foreground grass & oak roots!
+    if (i < 65) {
+      // Zone 1: Lush foreground hillside meadow around Asta, lantern, wildflowers & footpath
       const angle = rng() * Math.PI * 2;
-      const r = 0.8 + Math.sqrt(rng()) * 5.2;
-      baseX = 0.75 + Math.cos(angle) * r;
-      baseZ = 0.85 + Math.sin(angle) * r * 0.62;
-      hoverY = 0.10 + rng() * 0.56;
+      const r = 0.55 + Math.sqrt(rng()) * 5.8;
+      baseX = 0.55 + Math.cos(angle) * r;
+      baseZ = 1.25 + Math.sin(angle) * r * 0.68;
+      hoverY = 0.25 + Math.pow(rng(), 0.85) * 1.90;
+    } else if (i < 95) {
+      // Zone 2: Dancing poetically around the right oak tree boughs & weathered dry-stone wall
+      const angle = rng() * Math.PI * 2;
+      const r = 0.4 + Math.sqrt(rng()) * 2.8;
+      baseX = 4.35 + Math.cos(angle) * r;
+      baseZ = -1.25 + Math.sin(angle) * r * 0.85;
+      hoverY = 0.35 + rng() * 2.45;
+    } else if (i < 115) {
+      // Zone 3: Drifting gently off the hillside crest overlooking the valley & Clover Castle
+      baseX = -6.8 + rng() * 12.2;
+      baseZ = -6.6 + rng() * 5.2;
+      hoverY = 0.45 + rng() * 2.35;
     } else {
-      // Ultra-fine moonlit atmospheric motes drifting subtly near the hillside & oak crown
-      baseX = -4.2 + rng() * 10.5;
-      baseZ = -2.8 + rng() * 6.0;
-      hoverY = 0.45 + rng() * 1.45;
+      // Zone 4: Delicate shimmering starlight motes floating softly in the midnight breeze
+      baseX = -5.5 + rng() * 12.0;
+      baseZ = -3.8 + rng() * 8.2;
+      hoverY = 0.70 + rng() * 2.40;
     }
 
     const baseY = getTerrainY(baseX, baseZ) + hoverY;
@@ -2739,15 +2753,31 @@ function createFirefliesAndStardust(uTime, rng) {
     positions[i * 3 + 2] = baseZ;
 
     if (!isStardust) {
-      colors[i * 3] = 1.28 + rng() * 0.25;
-      colors[i * 3 + 1] = 0.88 + rng() * 0.22;
-      colors[i * 3 + 2] = 0.20 + rng() * 0.12;
-      sizes[i] = 1.8 + rng() * 1.6;
+      // Strict linear HDR warm golden-amber core (triggers dreamy selective bloom > 0.94!)
+      // paired with rich warm honey-amber outer halo (zero washed-out white flat discs!)
+      const warmShift = rng();
+      coreColors[i * 3] = 2.15 + warmShift * 0.55;
+      coreColors[i * 3 + 1] = 1.48 + warmShift * 0.42;
+      coreColors[i * 3 + 2] = 0.34 + warmShift * 0.22;
+
+      haloColors[i * 3] = 1.12 + warmShift * 0.28;
+      haloColors[i * 3 + 1] = 0.58 + warmShift * 0.20;
+      haloColors[i * 3 + 2] = 0.06 + warmShift * 0.06;
+
+      sizes[i] = 6.4 + rng() * 4.8;
+      pulseSpeeds[i] = 1.15 + rng() * 1.45;
     } else {
-      colors[i * 3] = 0.48 + rng() * 0.28;
-      colors[i * 3 + 1] = 0.76 + rng() * 0.28;
-      colors[i * 3 + 2] = 1.22 + rng() * 0.28;
-      sizes[i] = 1.3 + rng() * 1.1;
+      // Fine luminous champagne-moonlight stardust motes
+      coreColors[i * 3] = 1.05 + rng() * 0.35;
+      coreColors[i * 3 + 1] = 1.25 + rng() * 0.35;
+      coreColors[i * 3 + 2] = 1.75 + rng() * 0.35;
+
+      haloColors[i * 3] = 0.35 + rng() * 0.18;
+      haloColors[i * 3 + 1] = 0.55 + rng() * 0.22;
+      haloColors[i * 3 + 2] = 0.95 + rng() * 0.25;
+
+      sizes[i] = 3.2 + rng() * 2.4;
+      pulseSpeeds[i] = 1.55 + rng() * 1.80;
     }
 
     const phase = rng() * Math.PI * 2;
@@ -2758,19 +2788,21 @@ function createFirefliesAndStardust(uTime, rng) {
       baseY,
       baseZ,
       phase,
-      speed: 0.40 + rng() * 0.72,
-      ampX: 0.18 + rng() * 0.38,
-      ampY: 0.06 + rng() * 0.16,
-      ampZ: 0.16 + rng() * 0.34,
+      speed: 0.34 + rng() * 0.62,
+      ampX: 0.28 + rng() * 0.42,
+      ampY: 0.14 + rng() * 0.26,
+      ampZ: 0.24 + rng() * 0.38,
       isStardust,
     });
   }
 
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-  geo.setAttribute('aColor', new THREE.BufferAttribute(colors, 3));
+  geo.setAttribute('aCoreColor', new THREE.BufferAttribute(coreColors, 3));
+  geo.setAttribute('aHaloColor', new THREE.BufferAttribute(haloColors, 3));
   geo.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
   geo.setAttribute('aPhase', new THREE.BufferAttribute(phases, 1));
+  geo.setAttribute('aPulseSpeed', new THREE.BufferAttribute(pulseSpeeds, 1));
 
   const mat = new THREE.ShaderMaterial({
     transparent: true,
@@ -2783,26 +2815,34 @@ function createFirefliesAndStardust(uTime, rng) {
     vertexShader: /* glsl */ `
       uniform float uTime;
       uniform float uPixelRatio;
-      attribute vec3 aColor;
+      attribute vec3 aCoreColor;
+      attribute vec3 aHaloColor;
       attribute float aSize;
       attribute float aPhase;
-      varying vec3 vColor;
+      attribute float aPulseSpeed;
+      varying vec3 vCoreColor;
+      varying vec3 vHaloColor;
       varying float vPulse;
 
       void main() {
-        vColor = aColor;
-        float pulse = 0.32 + 0.68 * pow(0.5 + 0.5 * sin(uTime * 1.85 + aPhase), 2.0);
+        vCoreColor = aCoreColor;
+        vHaloColor = aHaloColor;
+
+        // Organic asynchronous firefly breathing glow (soft dim -> radiant golden wink)
+        float wave = 0.5 + 0.5 * sin(uTime * aPulseSpeed + aPhase);
+        float pulse = 0.24 + 0.76 * pow(wave, 1.9);
         vPulse = pulse;
 
         vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
         gl_Position = projectionMatrix * mvPos;
-        float distAtten = 5.2 / max(2.6, -mvPos.z);
-        // Tightly capped point size so fireflies stay jewel-like sparks (NEVER big yellow balls!)
-        gl_PointSize = clamp(aSize * uPixelRatio * distAtten * (0.72 + 0.36 * pulse), 1.2, 7.5);
+        // Guarded distance attenuation prevents close-up beach-balls while keeping hillside sparks bright!
+        float distAtten = 8.4 / max(3.6, -mvPos.z);
+        gl_PointSize = clamp(aSize * uPixelRatio * distAtten * (0.76 + 0.36 * pulse), 2.4, 17.5);
       }
     `,
     fragmentShader: /* glsl */ `
-      varying vec3 vColor;
+      varying vec3 vCoreColor;
+      varying vec3 vHaloColor;
       varying float vPulse;
 
       void main() {
@@ -2810,9 +2850,14 @@ function createFirefliesAndStardust(uTime, rng) {
         float d = length(uv);
         if (d > 0.5) discard;
 
-        float glow = exp(-d * d * 24.0) + exp(-d * 6.5) * 0.35;
-        float alpha = clamp(glow * vPulse, 0.0, 1.0);
-        gl_FragColor = vec4(vColor * glow * vPulse, alpha);
+        // Razor-crisp bright pinpoint center + silky exponential golden halo fading smoothly to 0 before rim!
+        float edgeMask = 1.0 - smoothstep(0.32, 0.50, d);
+        float core = exp(-d * d * 42.0);
+        float halo = exp(-d * 6.4) * 0.48 * edgeMask;
+
+        vec3 col = (vCoreColor * core + vHaloColor * halo) * vPulse;
+        float alpha = clamp((core + halo * 0.85) * vPulse, 0.0, 1.0);
+        gl_FragColor = vec4(col, alpha);
       }
     `,
   });

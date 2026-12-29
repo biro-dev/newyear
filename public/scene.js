@@ -94,17 +94,17 @@ const CinematicGradeShader = {
   `,
 };
 
-// Wider, slightly lower Makoto Shinkai hero framing: ~60% starry sky + ~40% valley & hillside
-// (Crescent moon upper-left, Clover Kingdom castle mid-left, Chibi Asta lower-right, oak tree right)
+// Wider Makoto Shinkai hero framing: ~60% starry sky + ~40% valley & hillside
+// (Crescent moon upper-left, Clover Kingdom castle mid-left, Chibi Asta lower-right, full oak canopy right)
 const HERO_CAMERA_FOV = 48;
-const HERO_CAMERA_POS = new THREE.Vector3(0.22, 1.88, 7.35);
-const HERO_CONTROLS_TARGET = new THREE.Vector3(-0.35, 2.65, -4.5);
+const HERO_CAMERA_POS = new THREE.Vector3(0.34, 2.18, 9.5);
+const HERO_CONTROLS_TARGET = new THREE.Vector3(-0.35, 2.72, -4.5);
 
 // Bulletproof OrbitControls + terrain clearance bounds (verified across full 360° orbit shell)
 const CAMERA_MIN_DISTANCE = 2.6;
-const CAMERA_MAX_DISTANCE = 13.5;
+const CAMERA_MAX_DISTANCE = 16.5;
 const CAMERA_MIN_POLAR = 0.24 * Math.PI;
-const CAMERA_MAX_POLAR = 0.545 * Math.PI;
+const CAMERA_MAX_POLAR = 0.54 * Math.PI;
 const CAMERA_TERRAIN_CLEARANCE = 0.88;
 const CAMERA_SIGHTLINE_CLEARANCE = 0.45;
 
