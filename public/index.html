@@ -26,7 +26,7 @@
   <!-- Minimal nocturnal HUD -->
   <header class="hud-top">
     <div class="hud-brand">
-      <h1 class="site-title">New Year 2027</h1>
+      <h1 id="site-title" class="site-title">New Year 2027</h1>
       <p id="companion-count" class="companion-count">Asta waits quietly under the stars</p>
     </div>
 
@@ -53,7 +53,7 @@
             <span class="time-unit">s</span>
           </span>
         </div>
-        <p class="countdown-caption">Until midnight, January 1, 2027</p>
+        <p id="countdown-caption" class="countdown-caption">Until midnight, January 1, 2027</p>
       </div>
 
       <div id="celebration-banner" class="celebration-banner" hidden>
@@ -71,12 +71,11 @@
         <span id="preview-toggle-label">Preview midnight</span>
       </button>
 
-      <button id="host-btn" type="button" class="hud-btn">
+      <button id="analytics-btn" type="button" class="hud-btn" hidden>
         <svg class="btn-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-          <circle cx="7.5" cy="10" r="3.5" stroke="currentColor" stroke-width="1.5"/>
-          <path d="M11 10h6.5M14.5 10v2.5M17 10v1.8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          <path d="M4 15.5V10.5M10 15.5V5.5M16 15.5V8.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
         </svg>
-        <span id="host-btn-label">Host mode</span>
+        <span>Analytics</span>
       </button>
 
       <button id="host-logout-btn" type="button" class="hud-btn hud-btn--quiet" title="Lock host mode" aria-label="Lock host mode" hidden>
@@ -303,7 +302,7 @@
             inputmode="numeric"
             autocomplete="off"
             class="text-input text-input--pin"
-            placeholder="Default PIN: 2027"
+            placeholder="Enter host PIN"
             required
           >
         </div>
@@ -368,6 +367,64 @@
       </div>
 
       <p id="letter-error" class="form-error" role="alert" hidden></p>
+    </div>
+  </div>
+
+  <!-- Host Analytics Modal -->
+  <div id="analytics-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="analytics-title" hidden>
+    <div class="modal-sheet modal-sheet--analytics" tabindex="-1">
+      <div class="modal-head">
+        <div>
+          <h2 id="analytics-title" class="modal-title">Visitor Analytics</h2>
+          <p class="modal-subtitle">Private host overview of visits and locations.</p>
+        </div>
+        <div class="analytics-head-actions">
+          <button id="analytics-refresh-btn" type="button" class="hud-btn hud-btn--quiet" aria-label="Refresh analytics">
+            Refresh
+          </button>
+          <button type="button" class="modal-close" data-close-modal aria-label="Close analytics">
+            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path d="M5.5 5.5 14.5 14.5M14.5 5.5 5.5 14.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div id="analytics-loading" class="letter-state" hidden>
+        <p class="letter-state-text">Loading visitor analytics...</p>
+      </div>
+
+      <p id="analytics-error" class="form-error" role="alert" hidden></p>
+
+      <div id="analytics-content" class="analytics-content" hidden>
+        <div class="analytics-stats">
+          <div class="stat-card">
+            <span class="stat-label">Total visits</span>
+            <strong id="stat-total-visits" class="stat-value">0</strong>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Unique visitors</span>
+            <strong id="stat-unique-visitors" class="stat-value">0</strong>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Messages left</span>
+            <strong id="stat-total-messages" class="stat-value">0</strong>
+          </div>
+        </div>
+
+        <div class="analytics-section">
+          <div class="analytics-section-head">
+            <h3 class="analytics-section-title">Locations</h3>
+            <span id="analytics-devices" class="analytics-device-pill"></span>
+          </div>
+          <ul id="analytics-locations" class="analytics-list"></ul>
+        </div>
+
+        <div class="analytics-section">
+          <h3 class="analytics-section-title">Recent visits</h3>
+          <ul id="analytics-recent" class="analytics-recent"></ul>
+        </div>
+      </div>
     </div>
   </div>
 

@@ -22,22 +22,27 @@ const MARKER_ICONS = {
 };
 
 const STORAGE_HOST_TOKEN_KEY = 'ny2027_host_token';
+const STORAGE_VISITOR_ID_KEY = 'ny2027_visitor_id';
+const STORAGE_VISIT_LOGGED_KEY = 'ny2027_visit_logged';
 const DEFAULT_UNLOCK_TIMESTAMP = Date.parse('2027-01-01T00:00:00+08:00');
 const MODAL_CLOSE_MS = 220;
+const SECRET_TAP_COUNT = 5;
+const SECRET_TAP_WINDOW_MS = 2500;
 
 const els = {
   canvasContainer: document.getElementById('canvas-container'),
   sceneStatus: document.getElementById('scene-status'),
+  siteTitle: document.getElementById('site-title'),
   companionCount: document.getElementById('companion-count'),
   countdownPanel: document.getElementById('countdown-panel'),
+  countdownCaption: document.getElementById('countdown-caption'),
   cdDays: document.getElementById('cd-days'),
   cdHours: document.getElementById('cd-hours'),
   cdMinutes: document.getElementById('cd-minutes'),
   cdSeconds: document.getElementById('cd-seconds'),
   celebrationBanner: document.getElementById('celebration-banner'),
   celebrationSub: document.getElementById('celebration-sub'),
-  hostBtn: document.getElementById('host-btn'),
-  hostBtnLabel: document.getElementById('host-btn-label'),
+  analyticsBtn: document.getElementById('analytics-btn'),
   hostLogoutBtn: document.getElementById('host-logout-btn'),
   previewToggle: document.getElementById('preview-toggle'),
   previewToggleLabel: document.getElementById('preview-toggle-label'),
@@ -63,6 +68,18 @@ const els = {
   hostPinInput: document.getElementById('host-pin-input'),
   hostError: document.getElementById('host-error'),
   hostSubmit: document.getElementById('host-submit'),
+
+  analyticsModal: document.getElementById('analytics-modal'),
+  analyticsRefreshBtn: document.getElementById('analytics-refresh-btn'),
+  analyticsLoading: document.getElementById('analytics-loading'),
+  analyticsError: document.getElementById('analytics-error'),
+  analyticsContent: document.getElementById('analytics-content'),
+  statTotalVisits: document.getElementById('stat-total-visits'),
+  statUniqueVisitors: document.getElementById('stat-unique-visitors'),
+  statTotalMessages: document.getElementById('stat-total-messages'),
+  analyticsDevices: document.getElementById('analytics-devices'),
+  analyticsLocations: document.getElementById('analytics-locations'),
+  analyticsRecent: document.getElementById('analytics-recent'),
 
   letterModal: document.getElementById('letter-modal'),
   letterEmblem: document.getElementById('letter-emblem'),
@@ -186,9 +203,8 @@ function updateCompanionCount() {
 
 function updateHostControls() {
   const isHost = Boolean(state.hostToken);
-  els.hostBtn.classList.toggle('is-active', isHost);
-  els.hostBtnLabel.textContent = isHost ? 'Host unlocked' : 'Host mode';
   els.hostLogoutBtn.hidden = !isHost;
+  els.analyticsBtn.hidden = !isHost;
   els.previewToggle.hidden = !isHost;
   els.previewToggle.setAttribute('aria-pressed', String(isHost && state.previewMidnight));
   els.previewToggleLabel.textContent = state.previewMidnight ? 'Exit preview' : 'Preview midnight';
@@ -248,6 +264,7 @@ function getModalElement(name) {
   if (name === 'compose') return els.composeModal;
   if (name === 'host') return els.hostModal;
   if (name === 'letter') return els.letterModal;
+  if (name === 'analytics') return els.analyticsModal;
   return null;
 }
 
@@ -351,6 +368,144 @@ function openHostModal() {
   openModal('host', els.hostPinInput);
 }
 
+function formatVisitTime(isoString) {
+  if (!isoString) return '';
+  const d = new Date(isoString);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+}
+
+function renderAnalytics(data) {
+  els.statTotalVisits.textContent = String(data.totalVisits ?? 0);
+  els.statUniqueVisitors.textContent = String(data.uniqueVisitors ?? 0);
+  els.statTotalMessages.textContent = String(data.totalMessages ?? 0);
+
+  const mobile = data.byDevice?.mobile ?? 0;
+  const desktop = data.byDevice?.desktop ?? 0;
+  els.analyticsDevices.textContent = `${mobile} mobile · ${desktop} desktop`;
+
+  els.analyticsLocations.innerHTML = '';
+  const locations = Array.isArray(data.byLocation) ? data.byLocation : [];
+  if (locations.length === 0) {
+    const empty = document.createElement('li');
+    empty.className = 'analytics-empty';
+    empty.textContent = 'No visits recorded yet.';
+    els.analyticsLocations.appendChild(empty);
+  } else {
+    const maxCount = Math.max(1, locations[0].count || 1);
+    for (const loc of locations) {
+      const li = document.createElement('li');
+      li.className = 'analytics-loc-row';
+
+      const top = document.createElement('div');
+      top.className = 'analytics-loc-top';
+      const nameSpan = document.createElement('span');
+      nameSpan.textContent = loc.label || 'Unknown';
+      const countSpan = document.createElement('span');
+      countSpan.className = 'analytics-loc-count';
+      countSpan.textContent = `${loc.count} ${loc.count === 1 ? 'visit' : 'visits'}`;
+      top.append(nameSpan, countSpan);
+
+      const bar = document.createElement('div');
+      bar.className = 'analytics-loc-bar';
+      const fill = document.createElement('div');
+      fill.className = 'analytics-loc-bar-fill';
+      fill.style.width = `${Math.max(8, Math.round((loc.count / maxCount) * 100))}%`;
+      bar.appendChild(fill);
+
+      li.append(top, bar);
+      els.analyticsLocations.appendChild(li);
+    }
+  }
+
+  els.analyticsRecent.innerHTML = '';
+  const recent = Array.isArray(data.recentVisits) ? data.recentVisits : [];
+  if (recent.length === 0) {
+    const empty = document.createElement('li');
+    empty.className = 'analytics-empty';
+    empty.textContent = 'Recent visits will appear here as friends open your link.';
+    els.analyticsRecent.appendChild(empty);
+  } else {
+    for (const item of recent) {
+      const li = document.createElement('li');
+      li.className = 'analytics-recent-row';
+
+      const locSpan = document.createElement('span');
+      locSpan.className = 'analytics-recent-loc';
+      locSpan.textContent = item.label || 'Unknown';
+
+      const meta = document.createElement('span');
+      meta.className = 'analytics-recent-meta';
+      const dev = document.createElement('span');
+      dev.className = 'analytics-device-tag';
+      dev.textContent = item.device || 'Desktop';
+      const time = document.createElement('span');
+      time.textContent = formatVisitTime(item.visitedAt);
+      meta.append(dev, time);
+
+      li.append(locSpan, meta);
+      els.analyticsRecent.appendChild(li);
+    }
+  }
+}
+
+async function loadAnalytics() {
+  if (!state.hostToken) {
+    openHostModal();
+    return;
+  }
+
+  setFormError(els.analyticsError, '');
+  els.analyticsLoading.hidden = false;
+  els.analyticsContent.hidden = true;
+
+  try {
+    const response = await fetch('/api/host/analytics', {
+      headers: { 'x-host-token': state.hostToken },
+    });
+
+    if (response.status === 401) {
+      state.hostToken = '';
+      state.previewMidnight = false;
+      saveStoredHostToken('');
+      updateHostControls();
+      syncCelebrationState();
+      closeActiveModal({ restoreFocus: false });
+      showToast('Host session expired. Enter your PIN again.');
+      return;
+    }
+
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      els.analyticsLoading.hidden = true;
+      setFormError(els.analyticsError, data.error || 'Could not load analytics.');
+      return;
+    }
+
+    els.analyticsLoading.hidden = true;
+    renderAnalytics(data);
+    els.analyticsContent.hidden = false;
+  } catch {
+    els.analyticsLoading.hidden = true;
+    setFormError(els.analyticsError, 'Could not reach the server. Try again.');
+  }
+}
+
+function openAnalyticsModal() {
+  if (!state.hostToken) {
+    openHostModal();
+    return;
+  }
+  const sheet = els.analyticsModal.querySelector('.modal-sheet');
+  openModal('analytics', sheet);
+  loadAnalytics();
+}
+
 function renderLetterHeader(msg) {
   const markerLabel = MARKER_LABELS[msg.markerType] || 'Keepsake';
   const dateStr = formatDate(msg.createdAt);
@@ -372,18 +527,14 @@ function showSealedLetterView(msg) {
 
   if (!state.hostToken) {
     if (state.isUnlocked) {
-      els.letterSealedHeading.textContent = 'Host key needed';
-      els.letterSealedCopy.textContent = 'Midnight has arrived. Unlock host mode to read this private letter.';
+      els.letterSealedHeading.textContent = 'Private keepsake';
+      els.letterSealedCopy.textContent = 'This keepsake holds a private New Year letter for the host.';
     } else {
       els.letterSealedHeading.textContent = 'Sealed until midnight';
       els.letterSealedCopy.textContent = 'This keepsake holds a private message that opens on January 1, 2027.';
     }
-    els.letterSealedAction.textContent = 'Unlock host mode';
-    els.letterSealedAction.hidden = false;
-    els.letterSealedAction.onclick = () => {
-      state.pendingMessageAfterHostLogin = msg;
-      openHostModal();
-    };
+    els.letterSealedAction.hidden = true;
+    els.letterSealedAction.onclick = null;
   } else {
     els.letterSealedHeading.textContent = 'Sealed until midnight';
     els.letterSealedCopy.textContent = 'Letters remain sealed until January 1, 2027. You can turn on midnight preview to peek early.';
@@ -601,6 +752,8 @@ async function handleHostLogout() {
 
   if (state.activeModal === 'letter' && state.selectedMessage) {
     showSealedLetterView(state.selectedMessage);
+  } else if (state.activeModal === 'analytics') {
+    closeActiveModal({ restoreFocus: false });
   }
 
   if (token) {
@@ -766,6 +919,63 @@ async function fetchInitialData() {
   }
 }
 
+function getOrCreateVisitorId() {
+  try {
+    let id = window.localStorage.getItem(STORAGE_VISITOR_ID_KEY);
+    if (!id) {
+      id = (typeof crypto !== 'undefined' && crypto.randomUUID)
+        ? crypto.randomUUID()
+        : `v_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+      window.localStorage.setItem(STORAGE_VISITOR_ID_KEY, id);
+    }
+    return id;
+  } catch {
+    return '';
+  }
+}
+
+function trackVisitOnce() {
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('host') === '1' || state.hostToken) return;
+  try {
+    if (window.sessionStorage.getItem(STORAGE_VISIT_LOGGED_KEY)) return;
+    window.sessionStorage.setItem(STORAGE_VISIT_LOGGED_KEY, '1');
+  } catch {
+    // Continue even if sessionStorage is unavailable.
+  }
+
+  const visitorId = getOrCreateVisitorId();
+  fetch('/api/visit', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ visitorId }),
+    keepalive: true,
+  }).catch(() => {});
+}
+
+function bindSecretHostTrigger(el) {
+  if (!el) return;
+  let tapCount = 0;
+  let tapTimer = null;
+
+  el.addEventListener('click', () => {
+    if (state.hostToken) return;
+    tapCount += 1;
+    if (tapTimer) window.clearTimeout(tapTimer);
+    if (tapCount >= SECRET_TAP_COUNT) {
+      tapCount = 0;
+      tapTimer = null;
+      state.pendingMessageAfterHostLogin = null;
+      openHostModal();
+      return;
+    }
+    tapTimer = window.setTimeout(() => {
+      tapCount = 0;
+      tapTimer = null;
+    }, SECRET_TAP_WINDOW_MS);
+  });
+}
+
 function bindEvents() {
   els.canvasContainer.addEventListener('pointermove', (event) => {
     state.lastPointer.x = event.clientX;
@@ -773,16 +983,13 @@ function bindEvents() {
   });
 
   els.composeBtn.addEventListener('click', openComposeModal);
-  els.hostBtn.addEventListener('click', () => {
-    if (state.hostToken) {
-      showToast('Host mode is already unlocked.');
-      return;
-    }
-    state.pendingMessageAfterHostLogin = null;
-    openHostModal();
-  });
+  els.analyticsBtn.addEventListener('click', openAnalyticsModal);
+  els.analyticsRefreshBtn.addEventListener('click', loadAnalytics);
   els.hostLogoutBtn.addEventListener('click', handleHostLogout);
   els.previewToggle.addEventListener('click', handlePreviewToggle);
+
+  bindSecretHostTrigger(els.siteTitle);
+  bindSecretHostTrigger(els.countdownCaption);
 
   els.composeForm.addEventListener('submit', handleComposeSubmit);
   els.hostForm.addEventListener('submit', handleHostSubmit);
@@ -799,7 +1006,7 @@ function bindEvents() {
     });
   });
 
-  [els.composeModal, els.hostModal, els.letterModal].forEach((overlay) => {
+  [els.composeModal, els.hostModal, els.letterModal, els.analyticsModal].forEach((overlay) => {
     overlay.addEventListener('click', (event) => {
       if (event.target === overlay) {
         state.pendingMessageAfterHostLogin = null;
@@ -813,8 +1020,29 @@ function bindEvents() {
       event.preventDefault();
       state.pendingMessageAfterHostLogin = null;
       closeActiveModal();
+      return;
+    }
+    if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === 'h') {
+      event.preventDefault();
+      if (!state.hostToken) {
+        state.pendingMessageAfterHostLogin = null;
+        openHostModal();
+      }
     }
   });
+}
+
+function checkHostQueryParam() {
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('host') === '1') {
+    params.delete('host');
+    const qs = params.toString();
+    const cleanUrl = `${window.location.pathname}${qs ? `?${qs}` : ''}${window.location.hash}`;
+    window.history.replaceState({}, '', cleanUrl);
+    if (!state.hostToken) {
+      openHostModal();
+    }
+  }
 }
 
 function init() {
@@ -822,6 +1050,8 @@ function init() {
   syncComposeAccent();
   updateHostControls();
   tickCountdown();
+  trackVisitOnce();
+  checkHostQueryParam();
 
   try {
     scene = new HillScene(els.canvasContainer, {
