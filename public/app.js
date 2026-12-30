@@ -1,4 +1,5 @@
 import { HillScene } from '/scene.js';
+import { AnalyticsMap } from '/analytics-map.js';
 
 const MARKER_LABELS = {
   companion: 'Sitting Buddy',
@@ -74,12 +75,17 @@ const els = {
   analyticsLoading: document.getElementById('analytics-loading'),
   analyticsError: document.getElementById('analytics-error'),
   analyticsContent: document.getElementById('analytics-content'),
+  analyticsMap: document.getElementById('analytics-map'),
+  analyticsFitBtn: document.getElementById('analytics-fit-btn'),
+  analyticsMapEmpty: document.getElementById('analytics-map-empty'),
   statTotalVisits: document.getElementById('stat-total-visits'),
   statUniqueVisitors: document.getElementById('stat-unique-visitors'),
   statTotalMessages: document.getElementById('stat-total-messages'),
   analyticsDevices: document.getElementById('analytics-devices'),
   analyticsLocations: document.getElementById('analytics-locations'),
+  analyticsRecentCount: document.getElementById('analytics-recent-count'),
   analyticsRecent: document.getElementById('analytics-recent'),
+  analyticsAccuracyNote: document.getElementById('analytics-accuracy-note'),
 
   letterModal: document.getElementById('letter-modal'),
   letterEmblem: document.getElementById('letter-emblem'),
@@ -118,6 +124,8 @@ const state = {
 };
 
 let scene = null;
+let analyticsMap = null;
+let visitTrackedThisLoad = false;
 
 function loadStoredHostToken() {
   try {
@@ -380,7 +388,57 @@ function formatVisitTime(isoString) {
   });
 }
 
-function renderAnalytics(data) {
+function highlightLocationChip(pointId, label) {
+  if (!els.analyticsLocations) return;
+  const targetLabel = String(label || '').toLowerCase();
+  els.analyticsLocations.querySelectorAll('.analytics-chip').forEach((chip) => {
+    const matchId = pointId && chip.dataset.pointId === String(pointId);
+    const matchLabel = !pointId && targetLabel && chip.dataset.pointLabel === targetLabel;
+    chip.classList.toggle('is-active', Boolean(matchId || matchLabel));
+  });
+}
+
+function getAnalyticsMap() {
+  if (!analyticsMap && els.analyticsMap) {
+    analyticsMap = new AnalyticsMap(els.analyticsMap, {
+      onMarkerSelect: (point) => {
+        highlightLocationChip(point.id, point.label);
+      },
+    });
+  }
+  return analyticsMap;
+}
+
+function scheduleMapInvalidate({ fit = false } = {}) {
+  const map = getAnalyticsMap();
+  if (!map) return;
+  window.requestAnimationFrame(() => {
+    map.refreshSize({ fit });
+  });
+  window.setTimeout(() => {
+    map.refreshSize({ fit });
+  }, 260);
+}
+
+function hasValidCoords(obj) {
+  if (!obj) return false;
+  const lat = Number(obj.lat);
+  const lng = Number(obj.lng);
+  return (
+    obj.lat !== null &&
+    obj.lat !== undefined &&
+    obj.lng !== null &&
+    obj.lng !== undefined &&
+    Number.isFinite(lat) &&
+    Number.isFinite(lng) &&
+    lat >= -90 &&
+    lat <= 90 &&
+    lng >= -180 &&
+    lng <= 180
+  );
+}
+
+async function renderAnalytics(data) {
   els.statTotalVisits.textContent = String(data.totalVisits ?? 0);
   els.statUniqueVisitors.textContent = String(data.uniqueVisitors ?? 0);
   els.statTotalMessages.textContent = String(data.totalMessages ?? 0);
@@ -389,42 +447,76 @@ function renderAnalytics(data) {
   const desktop = data.byDevice?.desktop ?? 0;
   els.analyticsDevices.textContent = `${mobile} mobile · ${desktop} desktop`;
 
-  els.analyticsLocations.innerHTML = '';
-  const locations = Array.isArray(data.byLocation) ? data.byLocation : [];
+  const mapPoints = Array.isArray(data.mapPoints) ? data.mapPoints : [];
+  const mapPointByLabel = new Map(
+    mapPoints
+      .filter((p) => p && p.label)
+      .map((p) => [String(p.label).toLowerCase(), p])
+  );
+  const rawLocations =
+    Array.isArray(data.byLocation) && data.byLocation.length > 0
+      ? data.byLocation.map((loc) => {
+          const matched = loc?.label
+            ? mapPointByLabel.get(String(loc.label).toLowerCase())
+            : null;
+          return matched ? { ...matched, ...loc, id: matched.id, lat: matched.lat, lng: matched.lng } : loc;
+        })
+      : mapPoints;
+  const locations = rawLocations;
+
+  els.analyticsLocations.replaceChildren();
   if (locations.length === 0) {
-    const empty = document.createElement('li');
+    const empty = document.createElement('div');
     empty.className = 'analytics-empty';
     empty.textContent = 'No visits recorded yet.';
     els.analyticsLocations.appendChild(empty);
   } else {
-    const maxCount = Math.max(1, locations[0].count || 1);
     for (const loc of locations) {
-      const li = document.createElement('li');
-      li.className = 'analytics-loc-row';
+      const clickable = hasValidCoords(loc);
+      const chip = document.createElement(clickable ? 'button' : 'div');
+      if (clickable) {
+        chip.type = 'button';
+      }
+      chip.className = clickable ? 'analytics-chip analytics-chip--clickable' : 'analytics-chip';
+      chip.setAttribute('role', 'listitem');
+      if (loc.id) chip.dataset.pointId = String(loc.id);
+      if (loc.label) chip.dataset.pointLabel = String(loc.label).toLowerCase();
 
-      const top = document.createElement('div');
-      top.className = 'analytics-loc-top';
+      const dot = document.createElement('span');
+      dot.className = clickable ? 'analytics-chip-dot' : 'analytics-chip-dot analytics-chip-dot--muted';
+      dot.setAttribute('aria-hidden', 'true');
+
       const nameSpan = document.createElement('span');
       nameSpan.textContent = loc.label || 'Unknown';
+
       const countSpan = document.createElement('span');
-      countSpan.className = 'analytics-loc-count';
-      countSpan.textContent = `${loc.count} ${loc.count === 1 ? 'visit' : 'visits'}`;
-      top.append(nameSpan, countSpan);
+      countSpan.className = 'analytics-chip-count';
+      countSpan.textContent = String(loc.count ?? 0);
 
-      const bar = document.createElement('div');
-      bar.className = 'analytics-loc-bar';
-      const fill = document.createElement('div');
-      fill.className = 'analytics-loc-bar-fill';
-      fill.style.width = `${Math.max(8, Math.round((loc.count / maxCount) * 100))}%`;
-      bar.appendChild(fill);
+      chip.append(dot, nameSpan, countSpan);
 
-      li.append(top, bar);
-      els.analyticsLocations.appendChild(li);
+      if (clickable) {
+        chip.addEventListener('click', () => {
+          highlightLocationChip(loc.id, loc.label);
+          getAnalyticsMap()?.focusLocation({
+            id: loc.id,
+            label: loc.label,
+            lat: loc.lat,
+            lng: loc.lng,
+          });
+        });
+      }
+
+      els.analyticsLocations.appendChild(chip);
     }
   }
 
-  els.analyticsRecent.innerHTML = '';
+  els.analyticsRecent.replaceChildren();
   const recent = Array.isArray(data.recentVisits) ? data.recentVisits : [];
+  if (els.analyticsRecentCount) {
+    els.analyticsRecentCount.textContent = recent.length > 0 ? `(${recent.length})` : '';
+  }
+
   if (recent.length === 0) {
     const empty = document.createElement('li');
     empty.className = 'analytics-empty';
@@ -433,11 +525,24 @@ function renderAnalytics(data) {
   } else {
     for (const item of recent) {
       const li = document.createElement('li');
-      li.className = 'analytics-recent-row';
+      const clickable = hasValidCoords(item);
+      const row = document.createElement(clickable ? 'button' : 'div');
+      if (clickable) row.type = 'button';
+      row.className = clickable
+        ? 'analytics-recent-row analytics-recent-row--clickable'
+        : 'analytics-recent-row';
 
       const locSpan = document.createElement('span');
       locSpan.className = 'analytics-recent-loc';
-      locSpan.textContent = item.label || 'Unknown';
+      if (clickable) {
+        const dot = document.createElement('span');
+        dot.className = 'analytics-chip-dot';
+        dot.setAttribute('aria-hidden', 'true');
+        locSpan.appendChild(dot);
+      }
+      const locText = document.createElement('span');
+      locText.textContent = item.label || 'Unknown';
+      locSpan.appendChild(locText);
 
       const meta = document.createElement('span');
       meta.className = 'analytics-recent-meta';
@@ -448,9 +553,43 @@ function renderAnalytics(data) {
       time.textContent = formatVisitTime(item.visitedAt);
       meta.append(dev, time);
 
-      li.append(locSpan, meta);
+      row.append(locSpan, meta);
+
+      if (clickable) {
+        row.addEventListener('click', () => {
+          highlightLocationChip('', item.label);
+          getAnalyticsMap()?.focusLocation({
+            label: item.label,
+            lat: item.lat,
+            lng: item.lng,
+          });
+        });
+      }
+
+      li.appendChild(row);
       els.analyticsRecent.appendChild(li);
     }
+  }
+
+  if (els.analyticsAccuracyNote) {
+    els.analyticsAccuracyNote.textContent =
+      data.accuracyNote ||
+      'Locations are estimated from network IP geolocation (city-level approximate).';
+  }
+
+  els.analyticsContent.hidden = false;
+
+  const map = getAnalyticsMap();
+  if (map) {
+    await map.mount();
+    const mappedCount = map.setPoints(mapPoints);
+    if (els.analyticsMapEmpty) {
+      els.analyticsMapEmpty.hidden = mappedCount > 0;
+    }
+    if (els.analyticsFitBtn) {
+      els.analyticsFitBtn.hidden = mappedCount === 0;
+    }
+    scheduleMapInvalidate({ fit: true });
   }
 }
 
@@ -488,8 +627,7 @@ async function loadAnalytics() {
     }
 
     els.analyticsLoading.hidden = true;
-    renderAnalytics(data);
-    els.analyticsContent.hidden = false;
+    await renderAnalytics(data);
   } catch {
     els.analyticsLoading.hidden = true;
     setFormError(els.analyticsError, 'Could not reach the server. Try again.');
@@ -503,6 +641,7 @@ function openAnalyticsModal() {
   }
   const sheet = els.analyticsModal.querySelector('.modal-sheet');
   openModal('analytics', sheet);
+  scheduleMapInvalidate({ fit: false });
   loadAnalytics();
 }
 
@@ -936,7 +1075,10 @@ function getOrCreateVisitorId() {
 
 function trackVisitOnce() {
   const params = new URLSearchParams(window.location.search);
-  if (params.get('host') === '1' || state.hostToken) return;
+  if (visitTrackedThisLoad || params.get('host') === '1' || Boolean(state.hostToken)) {
+    return;
+  }
+  visitTrackedThisLoad = true;
   try {
     if (window.sessionStorage.getItem(STORAGE_VISIT_LOGGED_KEY)) return;
     window.sessionStorage.setItem(STORAGE_VISIT_LOGGED_KEY, '1');
@@ -985,6 +1127,12 @@ function bindEvents() {
   els.composeBtn.addEventListener('click', openComposeModal);
   els.analyticsBtn.addEventListener('click', openAnalyticsModal);
   els.analyticsRefreshBtn.addEventListener('click', loadAnalytics);
+  if (els.analyticsFitBtn) {
+    els.analyticsFitBtn.addEventListener('click', () => {
+      highlightLocationChip('', '');
+      getAnalyticsMap()?.fitAll({ animate: true });
+    });
+  }
   els.hostLogoutBtn.addEventListener('click', handleHostLogout);
   els.previewToggle.addEventListener('click', handlePreviewToggle);
 

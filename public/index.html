@@ -397,33 +397,54 @@
       <p id="analytics-error" class="form-error" role="alert" hidden></p>
 
       <div id="analytics-content" class="analytics-content" hidden>
-        <div class="analytics-stats">
-          <div class="stat-card">
-            <span class="stat-label">Total visits</span>
-            <strong id="stat-total-visits" class="stat-value">0</strong>
+        <div class="analytics-kpi-bar">
+          <div class="analytics-stats">
+            <div class="stat-card">
+              <span class="stat-label">Total visits</span>
+              <strong id="stat-total-visits" class="stat-value">0</strong>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">Unique visitors</span>
+              <strong id="stat-unique-visitors" class="stat-value">0</strong>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">Messages left</span>
+              <strong id="stat-total-messages" class="stat-value">0</strong>
+            </div>
           </div>
-          <div class="stat-card">
-            <span class="stat-label">Unique visitors</span>
-            <strong id="stat-unique-visitors" class="stat-value">0</strong>
+          <div class="analytics-subbar">
+            <span class="analytics-map-caption">Visitor map</span>
+            <span id="analytics-devices" class="analytics-device-pill"></span>
           </div>
-          <div class="stat-card">
-            <span class="stat-label">Messages left</span>
-            <strong id="stat-total-messages" class="stat-value">0</strong>
+        </div>
+
+        <div class="analytics-map-wrap">
+          <div id="analytics-map" class="analytics-map" role="region" aria-label="Interactive dark visitor map"></div>
+          <button id="analytics-fit-btn" type="button" class="map-fit-btn" title="Fit all visitor locations">
+            Fit all
+          </button>
+          <div id="analytics-map-empty" class="map-empty-overlay" hidden>
+            No mapped visits yet
           </div>
         </div>
 
         <div class="analytics-section">
           <div class="analytics-section-head">
-            <h3 class="analytics-section-title">Locations</h3>
-            <span id="analytics-devices" class="analytics-device-pill"></span>
+            <h3 class="analytics-section-title">Top locations</h3>
+            <span class="analytics-section-hint">Click a place to focus on map</span>
           </div>
-          <ul id="analytics-locations" class="analytics-list"></ul>
+          <div id="analytics-locations" class="analytics-chips" role="list"></div>
         </div>
 
-        <div class="analytics-section">
-          <h3 class="analytics-section-title">Recent visits</h3>
+        <details id="analytics-recent-details" class="analytics-section analytics-recent-details" open>
+          <summary class="analytics-recent-summary">
+            <span class="analytics-section-title">Recent visits</span>
+            <span id="analytics-recent-count" class="analytics-recent-count"></span>
+          </summary>
           <ul id="analytics-recent" class="analytics-recent"></ul>
-        </div>
+        </details>
+
+        <p id="analytics-accuracy-note" class="analytics-accuracy-note"></p>
       </div>
     </div>
   </div>
