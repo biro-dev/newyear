@@ -23,8 +23,10 @@ const MARKER_ICONS = {
 };
 
 const STORAGE_HOST_TOKEN_KEY = 'ny2027_host_token';
+const STORAGE_HOST_DEVICE_KEY = 'ny2027_is_host_device';
 const STORAGE_VISITOR_ID_KEY = 'ny2027_visitor_id';
-const STORAGE_VISIT_LOGGED_KEY = 'ny2027_visit_logged';
+const STORAGE_VISIT_LOGGED_KEY = 'ny2027_visit_logged_v2';
+const VISIT_CLIENT_COOLDOWN_MS = 24 * 60 * 60 * 1000;
 const DEFAULT_UNLOCK_TIMESTAMP = Date.parse('2027-01-01T00:00:00+08:00');
 const MODAL_CLOSE_MS = 220;
 const SECRET_TAP_COUNT = 5;
@@ -71,6 +73,7 @@ const els = {
   hostSubmit: document.getElementById('host-submit'),
 
   analyticsModal: document.getElementById('analytics-modal'),
+  analyticsClearBtn: document.getElementById('analytics-clear-btn'),
   analyticsRefreshBtn: document.getElementById('analytics-refresh-btn'),
   analyticsLoading: document.getElementById('analytics-loading'),
   analyticsError: document.getElementById('analytics-error'),
@@ -859,6 +862,11 @@ async function handleHostSubmit(event) {
 
     state.hostToken = data.token;
     saveStoredHostToken(data.token);
+    try {
+      window.localStorage.setItem(STORAGE_HOST_DEVICE_KEY, '1');
+    } catch {
+      // Ignore storage restrictions.
+    }
     updateHostControls();
     syncCelebrationState();
 
@@ -1078,13 +1086,21 @@ function trackVisitOnce() {
   if (visitTrackedThisLoad || params.get('host') === '1' || Boolean(state.hostToken)) {
     return;
   }
-  visitTrackedThisLoad = true;
   try {
-    if (window.sessionStorage.getItem(STORAGE_VISIT_LOGGED_KEY)) return;
-    window.sessionStorage.setItem(STORAGE_VISIT_LOGGED_KEY, '1');
+    // Never count the host's own phone/computer once unlocked as host
+    if (window.localStorage.getItem(STORAGE_HOST_DEVICE_KEY) === '1') {
+      return;
+    }
+    const lastLoggedRaw = window.localStorage.getItem(STORAGE_VISIT_LOGGED_KEY);
+    const lastLoggedMs = lastLoggedRaw ? Number(lastLoggedRaw) : 0;
+    if (Number.isFinite(lastLoggedMs) && lastLoggedMs > 0 && Date.now() - lastLoggedMs < VISIT_CLIENT_COOLDOWN_MS) {
+      return;
+    }
+    window.localStorage.setItem(STORAGE_VISIT_LOGGED_KEY, String(Date.now()));
   } catch {
-    // Continue even if sessionStorage is unavailable.
+    // Fall back to server-side 24h IP+UA dedup if localStorage is unavailable.
   }
+  visitTrackedThisLoad = true;
 
   const visitorId = getOrCreateVisitorId();
   fetch('/api/visit', {
@@ -1093,6 +1109,39 @@ function trackVisitOnce() {
     body: JSON.stringify({ visitorId }),
     keepalive: true,
   }).catch(() => {});
+}
+
+async function handleClearAnalytics() {
+  if (!state.hostToken) {
+    openHostModal();
+    return;
+  }
+  if (!window.confirm('Reset all recorded visit analytics? (Friend messages will NOT be deleted.)')) {
+    return;
+  }
+  if (els.analyticsClearBtn) {
+    els.analyticsClearBtn.disabled = true;
+    els.analyticsClearBtn.textContent = 'Clearing...';
+  }
+  try {
+    const response = await fetch('/api/host/analytics', {
+      method: 'DELETE',
+      headers: { 'x-host-token': state.hostToken },
+    });
+    if (response.ok) {
+      showToast('Visit analytics cleared');
+      await loadAnalytics();
+    } else {
+      showToast('Could not clear analytics');
+    }
+  } catch {
+    showToast('Could not reach the server');
+  } finally {
+    if (els.analyticsClearBtn) {
+      els.analyticsClearBtn.disabled = false;
+      els.analyticsClearBtn.textContent = 'Clear';
+    }
+  }
 }
 
 function bindSecretHostTrigger(el) {
@@ -1126,6 +1175,9 @@ function bindEvents() {
 
   els.composeBtn.addEventListener('click', openComposeModal);
   els.analyticsBtn.addEventListener('click', openAnalyticsModal);
+  if (els.analyticsClearBtn) {
+    els.analyticsClearBtn.addEventListener('click', handleClearAnalytics);
+  }
   els.analyticsRefreshBtn.addEventListener('click', loadAnalytics);
   if (els.analyticsFitBtn) {
     els.analyticsFitBtn.addEventListener('click', () => {
